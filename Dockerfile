@@ -21,7 +21,7 @@
 #     (ARG-overridable to pin) instead of stale hardcoded versions that 404'd.
 
 # debian:12-slim — pinned by digest; bumped by Dependabot (docker ecosystem).
-FROM debian:12-slim@sha256:60eac759739651111db372c07be67863818726f754804b8707c90979bda511df AS base
+FROM debian:13-slim@sha256:28de0877c2189802884ccd20f15ee41c203573bd87bb6b883f5f46362d24c5c2 AS base
 
 # ---------------------------------------------------------------------------
 # System dependencies
