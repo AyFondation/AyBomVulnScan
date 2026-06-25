@@ -1,0 +1,20 @@
+# version: 1
+# path: k8s/base/service.yaml
+# project: AyCorp/AyBomVulnScan
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: aybomvulnscan
+  namespace: aybomvulnscan
+  labels:
+    app.kubernetes.io/name: aybomvulnscan
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: aybomvulnscan
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http
+      protocol: TCP

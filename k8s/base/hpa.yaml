@@ -1,0 +1,31 @@
+# version: 1
+# path: k8s/base/hpa.yaml
+# project: AyCorp/AyBomVulnScan
+#
+# CPU-based autoscaling for the stateless API tier. Scans are CPU-bound, so CPU
+# utilisation is the right signal. Requires metrics-server in the cluster.
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: aybomvulnscan
+  namespace: aybomvulnscan
+  labels:
+    app.kubernetes.io/name: aybomvulnscan
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: aybomvulnscan
+  minReplicas: 2
+  maxReplicas: 6
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 300

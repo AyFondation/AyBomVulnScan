@@ -1,0 +1,31 @@
+# version: 2
+# path: .gitignore
+# project: AyCorp/AyBomVulnScan
+
+# macOS
+.DS_Store
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Coverage artifacts (pytest.ini: --cov-report html/xml)
+coverage_html/
+coverage.xml
+.coverage
+.coverage.*
+
+# Secrets / local env (never commit real credentials — see CLAUDE.md §3.3)
+.env
+.env.*
+!.env.example
+
+# Scan workspace / outputs
+/tmp/aybomvulnscan/
+scan_tmp/

@@ -1,0 +1,48 @@
+# version: 1
+# path: k8s/base/networkpolicy.yaml
+# project: AyCorp/AyBomVulnScan
+#
+# Default-deny ingress/egress for the app pods, with explicit allows:
+#   ingress  ← ingress-nginx controller, on :8000 only
+#   egress   → DNS (kube-dns) + HTTPS (GitHub API for version lookup, scanner
+#              vulnerability DB downloads). 443 is left open to any destination
+#              because the scanner DB CDNs span many IPs; tighten with a CIDR
+#              allowlist if your egress is fronted by a known proxy.
+# Assumes the ingress controller runs in the `ingress-nginx` namespace labelled
+# kubernetes.io/metadata.name=ingress-nginx (default for the standard install).
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: aybomvulnscan
+  namespace: aybomvulnscan
+  labels:
+    app.kubernetes.io/name: aybomvulnscan
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: aybomvulnscan
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ingress-nginx
+      ports:
+        - protocol: TCP
+          port: 8000
+  egress:
+    # DNS resolution
+    - to:
+        - namespaceSelector: {}
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    # Outbound HTTPS (GitHub API + scanner vuln DBs)
+    - ports:
+        - protocol: TCP
+          port: 443

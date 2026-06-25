@@ -1,0 +1,63 @@
+# version: 1
+# path: k8s/base/configmap.yaml
+# project: AyCorp/AyBomVulnScan
+#
+# Runtime config mounted at CONFIG_PATH (/etc/aybomvulnscan/config.yml).
+# Mirrors the repo config.yml EXCEPT `update_check: false` for every scanner:
+# in K8s the binaries are immutable (baked + pinned at image build, see
+# Dockerfile ARGs). Self-updating to /usr/local/bin at runtime would require a
+# writable rootfs + root, defeating the non-root/read-only hardening below.
+# To upgrade a scanner: rebuild the image (--build-arg <SCANNER>_VERSION=x.y.z)
+# and roll the Deployment. github_repo / release_asset_pattern are kept so the
+# IHM can still surface the update source per scanner.
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: aybomvulnscan-config
+  namespace: aybomvulnscan
+  labels:
+    app.kubernetes.io/name: aybomvulnscan
+data:
+  config.yml: |
+    server:
+      port: 8000
+      host: "0.0.0.0"
+
+    scanners:
+      trivy:
+        enabled: true
+        binary: "/usr/local/bin/trivy"
+        update_check: false
+        github_repo: "aquasecurity/trivy"
+        release_asset_pattern: "trivy_{version}_Linux-64bit.tar.gz"
+
+      grype:
+        enabled: true
+        binary: "/usr/local/bin/grype"
+        update_check: false
+        github_repo: "anchore/grype"
+        release_asset_pattern: "grype_{version}_linux_amd64.tar.gz"
+
+      osv_scanner:
+        enabled: true
+        binary: "/usr/local/bin/osv-scanner"
+        update_check: false
+        github_repo: "google/osv-scanner"
+        release_asset_pattern: "osv-scanner_linux_amd64"
+
+    bom:
+      supported_formats:
+        - cyclonedx_json
+        - cyclonedx_xml
+        - spdx_json
+        - spdx_tv
+      max_size_mb: 50
+
+    scan:
+      timeout_seconds: 300
+      temp_dir: "/tmp/aybomvulnscan"
+      parallel: true
+
+    github:
+      api_base: "https://api.github.com"

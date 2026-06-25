@@ -1,0 +1,37 @@
+# version: 2
+# path: docker-compose.yml
+# project: AyCorp/AyBomVulnScan
+
+services:
+  aybomvulnscan:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: aycorp/aybomvulnscan:latest
+    container_name: aybomvulnscan
+    ports:
+      - "${PORT:-8000}:${PORT:-8000}"
+    environment:
+      PORT: "${PORT:-8000}"
+      CONFIG_PATH: /app/config.yml
+      GITHUB_TOKEN: "${GITHUB_TOKEN:-}"   # optional — avoids GitHub API rate limit
+    volumes:
+      # Mount config for live edits without rebuild
+      - ./config.yml:/app/config.yml:ro
+      # Persistent temp dir (optional — survives container restarts)
+      - scan_tmp:/tmp/aybomvulnscan
+      # Persist scanner vulnerability DBs (grype ~1.7GB, trivy) so they are
+      # downloaded once and survive container recreation — first-scan latency
+      # is paid a single time, not on every `up`.
+      - db_cache:/root/.cache
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:${PORT:-8000}/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  scan_tmp:
+  db_cache:

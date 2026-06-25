@@ -1,0 +1,95 @@
+<!-- version: 5 -->
+<!-- path: app/static/index.html -->
+<!-- project: AyCorp/AyBomVulnScan -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AyBomVulnScan — AyCorp</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<div id="app">
+
+  <header>
+    <span class="logo">AyBomVulnScan</span>
+    <span class="org">AyCorp</span>
+    <span class="spacer"></span>
+    <span style="font-family:var(--font-ui);font-size:11px;color:var(--text-muted)">
+      Trivy &nbsp;·&nbsp; Grype &nbsp;·&nbsp; OSV-Scanner
+    </span>
+    <button id="btn-config-toggle" class="nav-btn" aria-label="Show configuration">⚙ Configuration</button>
+  </header>
+
+  <div id="main-content">
+
+    <!-- DB warm-up banner -->
+    <div id="db-warming" class="db-warming" style="display:none"></div>
+
+    <!-- Upload -->
+    <section id="upload-section">
+      <div id="drop-zone" role="button" tabindex="0" aria-label="BOM drop zone">
+        <span class="drop-icon">📦</span>
+        <div class="drop-label">
+          Drop a BOM here or <strong id="browse-link">browse</strong>
+        </div>
+        <div class="drop-formats">
+          CycloneDX JSON · CycloneDX XML · SPDX JSON · SPDX tag-value (.spdx)
+        </div>
+      </div>
+      <input type="file" id="file-input" accept=".json,.xml,.spdx" />
+
+      <div id="validation-box"></div>
+      <button id="btn-scan">▶ Run scan</button>
+    </section>
+
+    <!-- Progress -->
+    <section id="progress-section">
+      <div class="progress-row" id="pr-trivy">
+        <span class="progress-scanner">trivy</span>
+        <span class="progress-status-badge badge-pending">PENDING</span>
+        <span class="progress-message">Pending...</span>
+      </div>
+      <div class="progress-row" id="pr-grype">
+        <span class="progress-scanner">grype</span>
+        <span class="progress-status-badge badge-pending">PENDING</span>
+        <span class="progress-message">Pending...</span>
+      </div>
+      <div class="progress-row" id="pr-osv_scanner">
+        <span class="progress-scanner">osv-scanner</span>
+        <span class="progress-status-badge badge-pending">PENDING</span>
+        <span class="progress-message">Pending...</span>
+      </div>
+    </section>
+
+    <!-- Results -->
+    <section id="results-section">
+      <div class="tab-bar" id="tab-bar"></div>
+      <div id="tab-panels"></div>
+    </section>
+
+  </div>
+
+  <!-- Configuration (read-only) -->
+  <div id="config-view">
+    <div class="config-bar">
+      <span class="config-title-main">Configuration</span>
+      <button id="btn-config-close" class="config-close">✕ Close</button>
+    </div>
+    <div id="config-content"></div>
+  </div>
+
+  <!-- CVE detail modal -->
+  <div id="cve-modal" class="modal-overlay" style="display:none">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-label="CVE details">
+      <button id="cve-modal-close" class="modal-close" aria-label="Close">✕</button>
+      <div id="cve-modal-body"></div>
+    </div>
+  </div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

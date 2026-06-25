@@ -1,0 +1,39 @@
+# version: 1
+# path: k8s/base/ingress.yaml
+# project: AyCorp/AyBomVulnScan
+#
+# ingress-nginx. SSE-critical annotations: response buffering MUST be off so
+# /scan/{id}/status events stream immediately, and read/send timeouts are long
+# enough to outlive a full scan. proxy-body-size matches bom.max_size_mb (50).
+# Replace the host and (optionally) add TLS before exposing publicly.
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: aybomvulnscan
+  namespace: aybomvulnscan
+  labels:
+    app.kubernetes.io/name: aybomvulnscan
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-buffering: "off"
+    nginx.ingress.kubernetes.io/proxy-request-buffering: "off"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-body-size: "50m"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: aybomvulnscan.example.com   # replace with your DNS name
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: aybomvulnscan
+                port:
+                  name: http
+  # Uncomment + provision a cert (e.g. cert-manager) to enable TLS:
+  # tls:
+  #   - hosts: ["aybomvulnscan.example.com"]
+  #     secretName: aybomvulnscan-tls

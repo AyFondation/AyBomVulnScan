@@ -1,0 +1,55 @@
+# version: 3
+# path: config.yml
+# project: AyCorp/AyBomVulnScan
+
+server:
+  port: 8000
+  host: "0.0.0.0"
+
+scanners:
+  trivy:
+    enabled: true
+    binary: "/usr/local/bin/trivy"
+    update_check: true
+    github_repo: "aquasecurity/trivy"
+    release_asset_pattern: "trivy_{version}_Linux-64bit.tar.gz"
+
+  grype:
+    enabled: true
+    binary: "/usr/local/bin/grype"
+    update_check: true
+    github_repo: "anchore/grype"
+    release_asset_pattern: "grype_{version}_linux_amd64.tar.gz"
+
+  osv_scanner:
+    enabled: true
+    binary: "/usr/local/bin/osv-scanner"
+    update_check: true
+    github_repo: "google/osv-scanner"
+    release_asset_pattern: "osv-scanner_linux_amd64"
+
+bom:
+  supported_formats:
+    - cyclonedx_json    # .json with CycloneDX schema
+    - cyclonedx_xml     # .xml with CycloneDX schema
+    - spdx_json         # .json with SPDX schema
+    - spdx_tv           # .spdx tag-value format
+  max_size_mb: 50
+
+scan:
+  timeout_seconds: 300
+  temp_dir: "/tmp/aybomvulnscan"
+  parallel: true
+  # Pre-download scanner DBs (grype/trivy) on startup so the first scan is fast.
+  # State is exposed at /ready and surfaced in the UI banner.
+  warm_db_on_startup: true
+  # Force the latest vulnerability DB before each scan (in addition to the
+  # per-scan binary update check) so every scan runs against the freshest CVE
+  # data. Adds a short check per scan; set false to rely on scanner auto-update.
+  update_db_before_scan: true
+  # Capture scanner binary + DB versions at scan time (surfaced in exports).
+  capture_versions: true
+
+github:
+  api_base: "https://api.github.com"
+  # token: ""  # optional, set via env var GITHUB_TOKEN to avoid rate limiting

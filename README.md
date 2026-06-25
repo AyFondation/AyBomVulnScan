@@ -1,0 +1,174 @@
+<!-- version: 3 -->
+<!-- path: README.md -->
+<!-- project: AyCorp/AyBomVulnScan -->
+
+# AyBomVulnScan
+
+**Organization:** [AyCorp](https://github.com/AyCorp)  
+**Project:** AyBomVulnScan  
+**License:** Apache 2.0  
+
+Web application for vulnerability scanning of software Bills of Materials (BOM), orchestrating several open-source scanners (Trivy, Grype, OSV-Scanner) behind a dedicated UI and a REST API for CI/CD integration. Every scan runs against the latest binary and vulnerability-database versions, and results are consolidated, deduplicated, and exportable in standard formats.
+
+---
+
+## Project layout
+
+```
+AyBomVulnScan/
+│
+├── README.md                  # This file
+├── config.yml                 # Configuration (scanners, server, BOM, scan)
+├── docker-compose.yml         # Local startup + volumes (DB cache, temp)
+├── Dockerfile                 # debian:slim image + scanner binaries
+│
+├── docs/
+│   └── REQUIREMENTS.md        # Specification (business and technical requirements)
+│
+└── app/
+    ├── main.py                # FastAPI server — routes, SSE, orchestration, exports
+    ├── scanner.py             # Scan orchestration, binary + DB updates, versions
+    ├── validator.py           # Multi-format BOM detection and validation
+    └── static/
+        ├── index.html         # Main UI
+        ├── app.js             # Frontend (upload, SSE, tabs, filters, synthesis, export)
+        └── style.css          # Styles
+```
+
+---
+
+## Supported BOM formats
+
+| Format | Extension | Spec |
+|--------|-----------|------|
+| CycloneDX JSON | `.json` | 1.2 → 1.6 |
+| CycloneDX XML | `.xml` | 1.2 → 1.6 |
+| SPDX JSON | `.json` | 2.x |
+| SPDX tag-value | `.spdx` | 2.x |
+
+---
+
+## Integrated scanners
+
+| Scanner | Vendor | CVE sources |
+|---------|--------|-------------|
+| [Trivy](https://github.com/aquasecurity/trivy) | Aqua Security | NVD, OSV, GitHub Advisories |
+| [Grype](https://github.com/anchore/grype) | Anchore | NVD, GitHub Advisories, OSS Index |
+| [OSV-Scanner](https://github.com/google/osv-scanner) | Google | OSV.dev (online) |
+
+---
+
+## Features
+
+- **Client-side BOM validation** (format, errors/warnings, component count) before upload.
+- **Parallel multi-tool scan** with real-time per-scanner progress (SSE).
+- **Freshness guarantee**: before each scan, both the binary (GitHub Releases) **and** each scanner's vulnerability database are updated. Databases are warmed up at startup, with a waiting banner.
+- **Tabbed results**: a **Synthesis** tab (first, default) plus one tab per scanner.
+  - **Component tree** with `shown/total` counts that react to the active filters.
+  - **Filters** by severity (CRITICAL → UNKNOWN) and by component (free text).
+  - **CVE detail panel** on click (all fields + NVD / OSV.dev / GitHub Advisory links).
+- **Deduplicated synthesis**: cross-scanner duplicate-free list, each CVE tagged with the scanner(s) that reported it.
+- **Configuration view** (read-only): per-scanner binary **and** database versions; no secrets.
+- **Exports**: per tab, current filtered selection or the whole tab, in **CycloneDX VDR**, **SARIF 2.1.0**, and **flat JSON**, with metadata (date, sources, binary + DB versions).
+- **Raw ZIP** (`Raw data ZIP`): each scanner's native output + `consolidated.json`.
+
+> Result normalization: severities upper-cased, CVE identifiers preferred over GHSA, alias deduplication (a single CVE reported by one scanner under several advisories counts once per package).
+
+---
+
+## Quick start
+
+### Docker Compose (recommended)
+
+```bash
+docker compose up --build      # or: make up
+```
+
+The UI is available at `http://localhost:8000`.
+
+> On first startup, the vulnerability databases are downloaded (Grype ~1.7 GB); the UI shows a preparation banner. A `db_cache` volume persists them, so subsequent startups are immediate.
+
+### Useful Make targets
+
+| Command | Effect |
+|---------|--------|
+| `make up` | Build + detached start |
+| `make down` | Stop + remove |
+| `make logs` | Follow logs |
+| `make test` | Tests + coverage |
+
+### Environment variables
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `PORT` | `8000` | Listening port |
+| `CONFIG_PATH` | `config.yml` | Configuration file path |
+| `GITHUB_TOKEN` | _(empty)_ | GitHub token for the releases API (avoids rate limiting) |
+
+### Configuration (`config.yml`)
+
+- Enable/disable scanners individually, binary URLs and patterns.
+- Max BOM size, scan timeout, temp directory.
+- `scan.warm_db_on_startup` (default `true`) — warm up databases at startup.
+- `scan.update_db_before_scan` (default `true`) — force database update before each scan.
+- `scan.capture_versions` (default `true`) — capture binary/DB versions at scan time.
+
+---
+
+## REST API
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| `POST` | `/scan` | Submit a BOM, returns `job_id`, format, component count |
+| `GET` | `/scan/{job_id}/status` | SSE — real-time progress |
+| `GET` | `/scan/{job_id}/results` | Parsed results per scanner |
+| `GET` | `/scan/{job_id}/meta` | Metadata (date, binary + DB versions) |
+| `GET` | `/scan/{job_id}/download` | ZIP of raw results + consolidated |
+| `GET` | `/config` | Configuration view (no secrets) |
+| `GET` | `/ready` | Database readiness (200 ready / 503 otherwise) |
+| `GET` | `/health` | Health check |
+
+### CI/CD example (curl)
+
+```bash
+# Start a scan
+JOB=$(curl -s -F "file=@sbom.json" http://localhost:8000/scan | jq -r '.job_id')
+
+# Follow progress
+curl -N http://localhost:8000/scan/$JOB/status
+
+# Fetch results, metadata and the raw ZIP
+curl -s http://localhost:8000/scan/$JOB/results
+curl -s http://localhost:8000/scan/$JOB/meta
+curl -O http://localhost:8000/scan/$JOB/download
+```
+
+---
+
+## AKS deployment
+
+The application is stateless (apart from the database cache) and fully configurable through environment variables.  
+Mount `config.yml` via a ConfigMap if scanner customization is needed; a persistent volume can be mounted on the scanner cache (`/root/.cache`) to avoid re-downloading databases on pod restart.
+
+```yaml
+# ConfigMap example
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: aybomvulnscan-config
+data:
+  config.yml: |
+    server:
+      port: 8000
+    ...
+```
+
+---
+
+## Links
+
+- [Specification](docs/REQUIREMENTS.md)
+- [CycloneDX Specification](https://cyclonedx.org/specification/overview/) · [VEX/VDR](https://cyclonedx.org/capabilities/vdr/)
+- [SARIF 2.1.0](https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html)
+- [SPDX Specification](https://spdx.github.io/spdx-spec/)
+- [NVD CVE Database](https://nvd.nist.gov/) · [OSV.dev](https://osv.dev/)

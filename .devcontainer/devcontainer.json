@@ -1,0 +1,93 @@
+// =============================================================================
+// VS Code Dev Container Configuration
+// version: 3
+// path: .devcontainer/devcontainer.json
+// project: AyCorp/AyBomVulnScan
+// Description: Dev container for AyBomVulnScan (Python 3.13 FastAPI + scanner
+//              binaries + Claude Code CLI).
+//              v2: re-enable HOST Docker/Kubernetes access so the stack can be
+//              launched on the host docker-desktop — via Compose (`make up`)
+//              or Kubernetes (`k8s/run.sh`). Adapted from the ay_monorepo
+//              template (docker-outside-of-docker + host kube mount), WITHOUT
+//              its Node/Playwright/ui-deps/testcontainers baggage.
+//              The workspace path is aligned with the host
+//              (workspaceFolder == ${localWorkspaceFolder}) so relative bind
+//              mounts in docker-compose.yml resolve identically on the host
+//              daemon under docker-outside-of-docker.
+//              v3: fix "workspace not found at boot" — put the workspace bind
+//              back in mounts[] and drop the custom workspaceMount key (matches
+//              the proven monorepo template); add --privileged=false to runArgs.
+// =============================================================================
+{
+  "name": "AyBomVulnScan Dev",
+  "build": {
+    "dockerfile": "Dockerfile",
+    "context": "..",
+    "args": {
+      "TARGETOS": "linux",
+      "TARGETARCH": "amd64",
+      "LOCAL_WORKSPACE_FOLDER": "${localWorkspaceFolder}"
+    }
+  },
+  "features": {
+    // Provides the `docker` CLI + Compose, wired to the host daemon socket.
+    "ghcr.io/devcontainers/features/docker-outside-of-docker:1": {}
+  },
+  "mounts": [
+    // Workspace bind — target == source so docker-outside-of-docker bind mounts
+    // in docker-compose.yml resolve to a real host path on the host daemon.
+    // Kept in mounts[] (NOT a custom workspaceMount key) so VS Code's default
+    // workspace handling stays intact — this is the proven monorepo pattern.
+    "source=${localWorkspaceFolder},target=${localWorkspaceFolder},type=bind,consistency=cached",
+    // Host kube config (read-only; copied to a writable location in postStartCommand).
+    "source=${localEnv:HOME}/.kube,target=/tmp/host-kube,type=bind,consistency=cached,readonly",
+    // Claude Code auth persistence (shared with host Claude Code).
+    "source=${localEnv:HOME}/.claude,target=/home/developer/.claude,type=bind,consistency=cached"
+  ],
+  "workspaceFolder": "${localWorkspaceFolder}",
+  "runArgs": ["--init", "--privileged=false", "--platform=linux/amd64"],
+
+  "containerEnv": {
+    "TZ": "Europe/Paris",
+    "KUBECONFIG": "/home/developer/.kube-local/config",
+    "DOCKER_HOST": "unix:///var/run/docker.sock"
+  },
+
+  // Align the docker group GID with the host socket so the developer user can
+  // reach the host daemon without sudo.
+  "postCreateCommand": "bash -c 'DOCKER_SOCK_GID=$(stat -c \"%g\" /var/run/docker.sock 2>/dev/null || echo 999); sudo groupmod -g $DOCKER_SOCK_GID docker 2>/dev/null || sudo groupadd -g $DOCKER_SOCK_GID docker; sudo usermod -aG docker developer; echo \"Docker group configured with GID $DOCKER_SOCK_GID\"'",
+
+  // Copy the read-only host kube config to a writable location and rewrite the
+  // API server URL for Docker Desktop Kubernetes.
+  "postStartCommand": "set -e; mkdir -p ~/.kube-local; if [ -f /tmp/host-kube/config ]; then cp -rf /tmp/host-kube/* ~/.kube-local/; fi; if [ -f ~/.kube-local/config ]; then sed -i 's#https://127\\.0\\.0\\.1:6443#https://kubernetes.docker.internal:6443#g' ~/.kube-local/config || true; sed -i 's#https://host\\.docker\\.internal:6443#https://kubernetes.docker.internal:6443#g' ~/.kube-local/config || true; fi",
+
+  "remoteUser": "developer",
+  "updateRemoteUserUID": "on",
+
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "anthropic.claude-code",
+        "ms-python.python",
+        "ms-python.vscode-pylance",
+        "charliermarsh.ruff",
+        "ms-kubernetes-tools.vscode-kubernetes-tools",
+        "redhat.vscode-yaml"
+      ],
+      "settings": {
+        "terminal.integrated.defaultProfile.linux": "bash",
+        "python.defaultInterpreterPath": "/usr/bin/python3.13",
+        "python.terminal.activateEnvironment": true,
+        "[python]": {
+          "editor.defaultFormatter": "charliermarsh.ruff",
+          "editor.formatOnSave": true,
+          "editor.codeActionsOnSave": {
+            "source.organizeImports.ruff": "explicit"
+          }
+        },
+        "files.trimTrailingWhitespace": true,
+        "files.insertFinalNewline": true
+      }
+    }
+  }
+}

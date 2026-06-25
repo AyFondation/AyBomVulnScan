@@ -1,0 +1,15 @@
+# version: 1
+# path: k8s/base/namespace.yaml
+# project: AyCorp/AyBomVulnScan
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: aybomvulnscan
+  labels:
+    app.kubernetes.io/name: aybomvulnscan
+    app.kubernetes.io/part-of: aybomvulnscan
+    # Pod Security Admission: the workload runs non-root, no privilege
+    # escalation, all caps dropped — it satisfies the `restricted` profile.
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest

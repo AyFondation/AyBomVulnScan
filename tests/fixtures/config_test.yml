@@ -1,0 +1,48 @@
+# version: 3
+# path: tests/fixtures/config_test.yml
+# project: AyCorp/AyBomVulnScan
+
+server:
+  port: 8000
+  host: "0.0.0.0"
+
+scanners:
+  trivy:
+    enabled: true
+    binary: "/usr/local/bin/trivy"
+    update_check: false
+    github_repo: "aquasecurity/trivy"
+    release_asset_pattern: "trivy_{version}_Linux-64bit.tar.gz"
+
+  grype:
+    enabled: true
+    binary: "/usr/local/bin/grype"
+    update_check: false
+    github_repo: "anchore/grype"
+    release_asset_pattern: "grype_{version}_linux_amd64.tar.gz"
+
+  osv_scanner:
+    enabled: true
+    binary: "/usr/local/bin/osv-scanner"
+    update_check: false
+    github_repo: "google/osv-scanner"
+    release_asset_pattern: "osv-scanner_linux_amd64"
+
+bom:
+  supported_formats:
+    - cyclonedx_json
+    - cyclonedx_xml
+    - spdx_json
+    - spdx_tv
+  max_size_mb: 1
+
+scan:
+  timeout_seconds: 30
+  temp_dir: "/tmp/aybomvulnscan_test"
+  parallel: true
+  warm_db_on_startup: false
+  update_db_before_scan: false
+  capture_versions: false
+
+github:
+  api_base: "https://api.github.com"
