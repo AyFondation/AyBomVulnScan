@@ -27,7 +27,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Check out PR
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           # Full history so the action can inspect every commit between the
           # base and the head, not just the merge commit.
