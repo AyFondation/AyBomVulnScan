@@ -1,10 +1,12 @@
-# version: 1
+# version: 2
 # path: .github/dependabot.yml
 # project: AyFondation/AyBomVulnScan
 #
 # Dependabot keeps the supply chain current:
 #   - docker          : the Dockerfile `FROM` digest (base-image security
 #                       patches) — opens a PR when debian:12-slim changes.
+#                       Major OS bumps (12 -> 13) are ignored: staying on the
+#                       tested base is a deliberate, manual decision.
 #   - github-actions  : pinned action versions in .github/workflows/.
 # cosign / slsa-verifier are pinned via ARG in the Dockerfile and bumped
 # manually (no package ecosystem tracks raw release-binary downloads).
@@ -17,6 +19,10 @@ updates:
       interval: weekly
     commit-message:
       prefix: "build(docker)"
+    ignore:
+      # Only digest/patch updates of debian:12-slim — not a major OS jump.
+      - dependency-name: "debian"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: "/"

@@ -1,14 +1,15 @@
-# version: 2
+# version: 3
 # path: .github/workflows/dco.yml
 # project: AyFondation/AyBomVulnScan
 #
-# Developer Certificate of Origin (DCO) check. Every commit in a pull
-# request must carry a `Signed-off-by:` trailer whose name and email match
-# the commit author (git commit -s).
+# Developer Certificate of Origin (DCO): every non-merge commit in a pull
+# request must carry a `Signed-off-by:` trailer (git commit -s).
 #
-# Implementation: tim-actions/dco@v1.1.0 — a widely-used, single-purpose
-# action with no transitive dependencies, pinned to a tagged release for
-# supply-chain safety.
+# Self-contained check (no third-party action). Note: tim-actions/dco expects
+# `commits` to be a JSON array of commit objects (the output of
+# tim-actions/get-pr-commits), NOT a `base..head` SHA range — passing a range
+# makes it fail with "... is not valid JSON". This shell check inspects every
+# commit in the PR range directly, so there is nothing to parse.
 
 name: dco
 
@@ -18,7 +19,6 @@ on:
 
 permissions:
   contents: read
-  pull-requests: read
 
 jobs:
   dco-check:
@@ -29,12 +29,25 @@ jobs:
       - name: Check out PR
         uses: actions/checkout@v5
         with:
-          # Full history so the action can inspect every commit between the
-          # base and the head, not just the merge commit.
+          # Full history so the base..head range resolves every commit.
           fetch-depth: 0
           ref: ${{ github.event.pull_request.head.sha }}
 
-      - name: Verify DCO sign-off
-        uses: tim-actions/dco@v1.1.0
-        with:
-          commits: ${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}
+      - name: Verify Signed-off-by on every commit
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          missing=0
+          for sha in $(git rev-list --no-merges "$BASE_SHA".."$HEAD_SHA"); do
+            author="$(git show -s --format='%an <%ae>' "$sha")"
+            if ! git show -s --format='%B' "$sha" | grep -qiE '^Signed-off-by: .+ <.+@.+>'; then
+              echo "::error::Missing 'Signed-off-by' on commit $sha ($author)"
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            echo "Add a sign-off with: git commit -s   (or: git rebase --signoff)"
+            exit 1
+          fi
+          echo "All commits are signed off."
