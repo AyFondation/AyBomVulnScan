@@ -2,7 +2,7 @@
 File: README.md
 version: 2
 path: .claude/learned/README.md
-project: AyCorp/AyBomVulnScan
+project: AyFondation/AyBomVulnScan
 Description: Format specification for learned rule files captured during
              Claude Code sessions. This directory is a quarantine for
              project-specific rules pending validation and promotion.

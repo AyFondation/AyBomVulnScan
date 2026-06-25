@@ -1,7 +1,8 @@
-# version: 3
+# version: 4
 # path: tests/unit/test_scanner_updater.py
-# project: AyCorp/AyBomVulnScan
+# project: AyFondation/AyBomVulnScan
 
+import hashlib
 import io
 import tarfile
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -233,6 +234,13 @@ def _make_targz(member_name: str, data: bytes = b"#!/bin/sh\necho ok\n") -> byte
 @pytest.mark.unit
 class TestDownloadAndInstallBinary:
 
+    @pytest.fixture(autouse=True)
+    def _skip_verification(self):
+        # Supply-chain verification is exercised separately (TestBinaryVerification);
+        # mock it here so the download/extract/install logic is tested in isolation.
+        with patch("scanner._verify_downloaded_asset", AsyncMock(return_value=True)):
+            yield
+
     def _collect(self):
         events: list[ScannerEvent] = []
         return events, events.append
@@ -323,3 +331,138 @@ class TestDownloadAndInstallBinary:
 
         assert ok is False
         assert any("failed" in e.message.lower() for e in events)
+
+
+# ---------------------------------------------------------------------------
+# Supply-chain verification of downloaded binaries
+# ---------------------------------------------------------------------------
+
+@pytest.mark.unit
+class TestBinaryVerification:
+
+    def test_sha256_matches_true(self, tmp_path):
+        from scanner import _sha256_matches
+        asset = tmp_path / "trivy_x.tar.gz"
+        asset.write_bytes(b"hello")
+        digest = hashlib.sha256(b"hello").hexdigest()
+        sums = tmp_path / "checksums.txt"
+        sums.write_text(f"{digest}  trivy_x.tar.gz\n")
+        assert _sha256_matches(asset, sums, "trivy_x.tar.gz") is True
+
+    def test_sha256_mismatch_false(self, tmp_path):
+        from scanner import _sha256_matches
+        asset = tmp_path / "trivy_x.tar.gz"
+        asset.write_bytes(b"hello")
+        sums = tmp_path / "checksums.txt"
+        sums.write_text("deadbeef  trivy_x.tar.gz\n")
+        assert _sha256_matches(asset, sums, "trivy_x.tar.gz") is False
+
+    def test_sha256_missing_entry_false(self, tmp_path):
+        from scanner import _sha256_matches
+        asset = tmp_path / "a"
+        asset.write_bytes(b"x")
+        sums = tmp_path / "c.txt"
+        sums.write_text("abc123  other-file\n")
+        assert _sha256_matches(asset, sums, "a") is False
+
+    async def test_install_aborts_when_verification_fails(self, tmp_path):
+        binary = tmp_path / "osv-scanner"
+        cfg = {
+            "release_asset_pattern": "osv-scanner_linux_amd64",
+            "github_repo": "google/osv-scanner",
+            "binary": str(binary),
+        }
+        assets = [{"name": "osv-scanner_linux_amd64",
+                   "browser_download_url": "https://example.com/osv"}]
+        events: list[ScannerEvent] = []
+        with patch("scanner.httpx.AsyncClient",
+                   _mock_async_client(assets, [b"RAWBINARYCONTENT"])), \
+             patch("scanner._verify_downloaded_asset", AsyncMock(return_value=False)):
+            ok = await _download_and_install_binary("osv_scanner", cfg, "2.4.0", events.append)
+
+        assert ok is False
+        assert not binary.exists()          # nothing installed on failed verification
+        assert any("verification failed" in e.message.lower() for e in events)
+
+    # -- _verify_downloaded_asset branches (subprocess + sha256 mocked) --------
+
+    def _client(self):
+        client = AsyncMock()
+        client.stream = MagicMock(return_value=_FakeStream([b"x"]))
+        return client
+
+    async def test_verify_trivy_success(self, tmp_path):
+        from scanner import _verify_downloaded_asset
+        assets = [{"name": "trivy_0.71.2_checksums.txt", "browser_download_url": "u"},
+                  {"name": "trivy_0.71.2_checksums.txt.sigstore.json", "browser_download_url": "u"}]
+        with patch("scanner._run_verify", AsyncMock(return_value=(0, "Verified OK"))), \
+             patch("scanner._sha256_matches", return_value=True):
+            ok = await _verify_downloaded_asset(
+                "trivy", "0.71.2", "trivy_0.71.2_Linux-64bit.tar.gz", assets,
+                self._client(), str(tmp_path))
+        assert ok is True
+
+    async def test_verify_grype_success(self, tmp_path):
+        from scanner import _verify_downloaded_asset
+        assets = [{"name": "grype_0.114.0_checksums.txt", "browser_download_url": "u"},
+                  {"name": "grype_0.114.0_checksums.txt.sig", "browser_download_url": "u"},
+                  {"name": "grype_0.114.0_checksums.txt.pem", "browser_download_url": "u"}]
+        with patch("scanner._run_verify", AsyncMock(return_value=(0, "Verified OK"))), \
+             patch("scanner._sha256_matches", return_value=True):
+            ok = await _verify_downloaded_asset(
+                "grype", "0.114.0", "grype_0.114.0_linux_amd64.tar.gz", assets,
+                self._client(), str(tmp_path))
+        assert ok is True
+
+    async def test_verify_osv_success(self, tmp_path):
+        from scanner import _verify_downloaded_asset
+        assets = [{"name": "osv-scanner_SHA256SUMS", "browser_download_url": "u"},
+                  {"name": "multiple.intoto.jsonl", "browser_download_url": "u"}]
+        with patch("scanner._run_verify", AsyncMock(return_value=(0, "PASSED"))), \
+             patch("scanner._sha256_matches", return_value=True):
+            ok = await _verify_downloaded_asset(
+                "osv_scanner", "2.4.0", "osv-scanner_linux_amd64", assets,
+                self._client(), str(tmp_path))
+        assert ok is True
+
+    async def test_verify_cosign_failure_returns_false(self, tmp_path):
+        from scanner import _verify_downloaded_asset
+        assets = [{"name": "trivy_x_checksums.txt", "browser_download_url": "u"},
+                  {"name": "trivy_x_checksums.txt.sigstore.json", "browser_download_url": "u"}]
+        with patch("scanner._run_verify", AsyncMock(return_value=(1, "bad signature"))):
+            ok = await _verify_downloaded_asset(
+                "trivy", "x", "trivy_x_Linux-64bit.tar.gz", assets,
+                self._client(), str(tmp_path))
+        assert ok is False
+
+    async def test_verify_osv_sha_mismatch_returns_false(self, tmp_path):
+        from scanner import _verify_downloaded_asset
+        assets = [{"name": "osv-scanner_SHA256SUMS", "browser_download_url": "u"},
+                  {"name": "multiple.intoto.jsonl", "browser_download_url": "u"}]
+        with patch("scanner._sha256_matches", return_value=False):
+            ok = await _verify_downloaded_asset(
+                "osv_scanner", "2.4.0", "osv-scanner_linux_amd64", assets,
+                self._client(), str(tmp_path))
+        assert ok is False
+
+    async def test_verify_missing_checksums_returns_false(self, tmp_path):
+        from scanner import _verify_downloaded_asset
+        ok = await _verify_downloaded_asset(
+            "trivy", "x", "trivy_x.tar.gz", [], self._client(), str(tmp_path))
+        assert ok is False
+
+    async def test_verify_unknown_scanner_returns_false(self, tmp_path):
+        from scanner import _verify_downloaded_asset
+        ok = await _verify_downloaded_asset(
+            "unknown", "x", "a", [], self._client(), str(tmp_path))
+        assert ok is False
+
+    async def test_run_verify_returns_rc_and_output(self):
+        from scanner import _run_verify
+        proc = AsyncMock()
+        proc.returncode = 0
+        proc.communicate = AsyncMock(return_value=(b"out", b""))
+        with patch("scanner.asyncio.create_subprocess_exec", AsyncMock(return_value=proc)):
+            rc, out = await _run_verify(["echo", "hi"], "/tmp")
+        assert rc == 0
+        assert "out" in out

@@ -1,6 +1,6 @@
 # version: 3
 # path: tests/fixtures/config_test.yml
-# project: AyCorp/AyBomVulnScan
+# project: AyFondation/AyBomVulnScan
 
 server:
   port: 8000

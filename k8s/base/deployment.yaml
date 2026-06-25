@@ -1,6 +1,6 @@
 # version: 1
 # path: k8s/base/deployment.yaml
-# project: AyCorp/AyBomVulnScan
+# project: AyFondation/AyBomVulnScan
 #
 # Stateless API + UI. Runs non-root with a read-only root filesystem; the only
 # writable path is an emptyDir for /tmp (covers Python tempfile usage and the
@@ -40,7 +40,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: aybomvulnscan
-          image: aycorp/aybomvulnscan:latest   # pin to a digest/tag in prod
+          image: ayfondation/aybomvulnscan:latest   # pin to a digest/tag in prod
           imagePullPolicy: IfNotPresent
           ports:
             - name: http

@@ -1,6 +1,6 @@
 # version: 2
 # path: k8s/base/kustomization.yaml
-# project: AyCorp/AyBomVulnScan
+# project: AyFondation/AyBomVulnScan
 #
 # Base for AyBomVulnScan. One file per Kubernetes object; this kustomization
 # lets the whole stack be applied/deleted as a unit (`kubectl apply -k k8s/base`)

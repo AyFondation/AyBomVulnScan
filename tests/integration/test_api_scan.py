@@ -1,6 +1,6 @@
 # version: 5
 # path: tests/integration/test_api_scan.py
-# project: AyCorp/AyBomVulnScan
+# project: AyFondation/AyBomVulnScan
 
 import asyncio
 import json

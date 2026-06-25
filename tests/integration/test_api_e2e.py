@@ -1,6 +1,6 @@
 # version: 2
 # path: tests/integration/test_api_e2e.py
-# project: AyCorp/AyBomVulnScan
+# project: AyFondation/AyBomVulnScan
 
 """End-to-end API workflow tests: exercise the full contract a CI/CD client
 relies on — submit a BOM, follow SSE progression, fetch consolidated results,

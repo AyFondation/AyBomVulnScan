@@ -1,6 +1,6 @@
 # version: 2
 # path: .gitignore
-# project: AyCorp/AyBomVulnScan
+# project: AyFondation/AyBomVulnScan
 
 # macOS
 .DS_Store

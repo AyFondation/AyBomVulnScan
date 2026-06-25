@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # version: 1
 # path: k8s/run.sh
-# project: AyCorp/AyBomVulnScan
+# project: AyFondation/AyBomVulnScan
 #
 # Deploy AyBomVulnScan to the active kubectl context. Manifests live in
 # k8s/base/ (one file per object) and are applied together via kustomize.

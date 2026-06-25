@@ -1,6 +1,6 @@
 # version: 1
 # path: k8s/base/configmap.yaml
-# project: AyCorp/AyBomVulnScan
+# project: AyFondation/AyBomVulnScan
 #
 # Runtime config mounted at CONFIG_PATH (/etc/aybomvulnscan/config.yml).
 # Mirrors the repo config.yml EXCEPT `update_check: false` for every scanner:

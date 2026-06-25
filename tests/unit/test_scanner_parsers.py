@@ -1,6 +1,6 @@
 # version: 4
 # path: tests/unit/test_scanner_parsers.py
-# project: AyCorp/AyBomVulnScan
+# project: AyFondation/AyBomVulnScan
 
 import pytest
 from scanner import _parse_grype, _parse_osv, _parse_trivy

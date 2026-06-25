@@ -1,6 +1,6 @@
 # version: 1
 # path: tests/unit/test_main_bom_filename.py
-# project: AyCorp/AyBomVulnScan
+# project: AyFondation/AyBomVulnScan
 
 import pytest
 

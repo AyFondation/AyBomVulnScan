@@ -1,12 +1,20 @@
-<!-- version: 3 -->
+<!-- version: 8 -->
 <!-- path: README.md -->
-<!-- project: AyCorp/AyBomVulnScan -->
+<!-- project: AyFondation/AyBomVulnScan -->
 
 # AyBomVulnScan
 
-**Organization:** [AyCorp](https://github.com/AyCorp)  
-**Project:** AyBomVulnScan  
-**License:** Apache 2.0  
+[![tests](https://github.com/AyFondation/AyBomVulnScan/actions/workflows/ci-tests.yml/badge.svg)](https://github.com/AyFondation/AyBomVulnScan/actions/workflows/ci-tests.yml)
+[![build images](https://github.com/AyFondation/AyBomVulnScan/actions/workflows/ci-build-images.yml/badge.svg)](https://github.com/AyFondation/AyBomVulnScan/actions/workflows/ci-build-images.yml)
+<!-- Coverage badge: replace GIST_USER / COVERAGE_GIST_ID after the one-time gist setup (see "Coverage badge" below). -->
+[![coverage](https://img.shields.io/endpoint?url=https://gist.githubusercontent.com/sorriso/635fcfb866248c664cdf1844e8d31de2/raw/aybomvulnscan-coverage.json)](https://github.com/AyFondation/AyBomVulnScan/actions/workflows/ci-tests.yml)
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+[![Python 3.13](https://img.shields.io/badge/python-3.13-blue.svg)](https://www.python.org/)
+[![Container: GHCR](https://img.shields.io/badge/ghcr.io-ayfondation%2Faybomvulnscan-2496ED?logo=docker&logoColor=white)](https://github.com/AyFondation/AyBomVulnScan/pkgs/container/aybomvulnscan)
+
+**Organization:** [AyFondation](https://github.com/AyFondation)
+**Project:** AyBomVulnScan
+**License:** [Apache 2.0](LICENSE)
 
 Web application for vulnerability scanning of software Bills of Materials (BOM), orchestrating several open-source scanners (Trivy, Grype, OSV-Scanner) behind a dedicated UI and a REST API for CI/CD integration. Every scan runs against the latest binary and vulnerability-database versions, and results are consolidated, deduplicated, and exportable in standard formats.
 
@@ -18,9 +26,19 @@ Web application for vulnerability scanning of software Bills of Materials (BOM),
 AyBomVulnScan/
 │
 ├── README.md                  # This file
+├── LICENSE                    # Apache License 2.0
+├── NOTICE                     # Third-party attribution (bundled scanners)
 ├── config.yml                 # Configuration (scanners, server, BOM, scan)
 ├── docker-compose.yml         # Local startup + volumes (DB cache, temp)
 ├── Dockerfile                 # debian:slim image + scanner binaries
+│
+├── .github/
+│   └── workflows/             # CI: tests, UI checks, image build (GHCR), k8s validate, DCO
+│       ├── ci-tests.yml
+│       ├── ci-ui-tests.yml
+│       ├── ci-build-images.yml
+│       ├── ci-k8s-validate.yml
+│       └── dco.yml
 │
 ├── docs/
 │   └── REQUIREMENTS.md        # Specification (business and technical requirements)
@@ -71,6 +89,7 @@ AyBomVulnScan/
 - **Configuration view** (read-only): per-scanner binary **and** database versions; no secrets.
 - **Exports**: per tab, current filtered selection or the whole tab, in **CycloneDX VDR**, **SARIF 2.1.0**, and **flat JSON**, with metadata (date, sources, binary + DB versions).
 - **Raw ZIP** (`Raw data ZIP`): each scanner's native output + `consolidated.json`.
+- **Supply-chain verification**: scanner binaries are integrity- and authenticity-verified (SHA-256 + cosign / SLSA provenance) before installation, both at image build and at runtime auto-update — verification fails closed.
 
 > Result normalization: severities upper-cased, CVE identifiers preferred over GHSA, alias deduplication (a single CVE reported by one scanner under several advisories counts once per package).
 
@@ -147,7 +166,7 @@ curl -O http://localhost:8000/scan/$JOB/download
 
 ## AKS deployment
 
-The application is stateless (apart from the database cache) and fully configurable through environment variables.  
+The application is stateless (apart from the database cache) and fully configurable through environment variables.
 Mount `config.yml` via a ConfigMap if scanner customization is needed; a persistent volume can be mounted on the scanner cache (`/root/.cache`) to avoid re-downloading databases on pod restart.
 
 ```yaml

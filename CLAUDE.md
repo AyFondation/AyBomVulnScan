@@ -2,7 +2,7 @@
 File: CLAUDE.md
 version: 2
 path: CLAUDE.md
-project: AyCorp/AyBomVulnScan
+project: AyFondation/AyBomVulnScan
 Description: Operating manual for Claude Code on the AyBomVulnScan repository.
              Reset from the ay_monorepo manual — stripped of all
              monorepo/spec/C1-C15/auth-matrix machinery, re-scoped to this
@@ -14,7 +14,7 @@ Description: Operating manual for Claude Code on the AyBomVulnScan repository.
 
 Single-service web app: BOM (SBOM) vulnerability scanner orchestrating
 **Trivy**, **Grype** and **OSV-Scanner** behind a FastAPI backend + a static
-UI, with a REST API for CI/CD integration. Org: **AyCorp**. Licence: Apache 2.0.
+UI, with a REST API for CI/CD integration. Org: **AyFondation**. Licence: Apache 2.0.
 
 These instructions OVERRIDE default behaviour and MUST be followed.
 
@@ -55,7 +55,7 @@ These instructions OVERRIDE default behaviour and MUST be followed.
 - List all modified/generated files at the end of each response.
 - **File headers** — every generated/modified file header MUST contain (§3.2):
   `version` (monotonic integer, +1 per delivery), `path` (relative to repo
-  root), `project` (`AyCorp/AyBomVulnScan`).
+  root), `project` (`AyFondation/AyBomVulnScan`).
 
 ### 1.4 Communication
 - All responses to the user: **French**.
@@ -127,7 +127,7 @@ comment syntax (`#` for Python/YAML/Dockerfile, `<!-- -->` for Markdown,
 ```
 # version: <monotonic int, +1 per delivery>
 # path: <relative path from repo root>
-# project: AyCorp/AyBomVulnScan
+# project: AyFondation/AyBomVulnScan
 ```
 
 ### 3.3 Config / secrets discipline

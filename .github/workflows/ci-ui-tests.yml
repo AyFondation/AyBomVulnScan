@@ -1,0 +1,50 @@
+# version: 2
+# path: .github/workflows/ci-ui-tests.yml
+# project: AyFondation/AyBomVulnScan
+#
+# CI — static smoke checks for the dependency-free vanilla JS/HTML/CSS UI
+# (no build step, no test framework). Validates JS syntax and that the
+# HTML references its assets. A full UI test harness (e.g. Playwright) is
+# intentionally out of scope to keep the frontend buildless.
+
+name: ci-ui-tests
+
+on:
+  push:
+    branches: [main]
+    paths: ["app/static/**"]
+  pull_request:
+    branches: [main]
+    paths: ["app/static/**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-ui-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ui:
+    name: static UI checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Set up Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: JavaScript syntax check
+        run: node --check app/static/app.js
+
+      - name: HTML references are consistent
+        run: |
+          set -e
+          grep -q 'src="app.js"' app/static/index.html
+          grep -q 'href="style.css"' app/static/index.html
+          test -f app/static/app.js
+          test -f app/static/style.css
+          echo "UI static checks passed."

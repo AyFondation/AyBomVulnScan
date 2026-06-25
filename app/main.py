@@ -1,6 +1,6 @@
 # version: 7
 # path: app/main.py
-# project: AyCorp/AyBomVulnScan
+# project: AyFondation/AyBomVulnScan
 
 import asyncio
 import io
@@ -84,7 +84,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="AyBomVulnScan",
-    description="Multi-scanner BOM vulnerability analysis — AyCorp",
+    description="Multi-scanner BOM vulnerability analysis — AyFondation",
     version="1.0.0",
     lifespan=lifespan,
 )

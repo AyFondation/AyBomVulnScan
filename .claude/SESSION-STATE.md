@@ -2,7 +2,7 @@
 File: SESSION-STATE.md
 version: 1
 path: .claude/SESSION-STATE.md
-project: AyCorp/AyBomVulnScan
+project: AyFondation/AyBomVulnScan
 Description: Current project state. Single source of truth for "where are we".
              Updated in place; read at session start. SHALL stay <= 150 lines.
              Reset from ay_monorepo state (v69) — new project, clean slate.

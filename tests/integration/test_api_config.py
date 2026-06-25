@@ -1,6 +1,6 @@
 # version: 3
 # path: tests/integration/test_api_config.py
-# project: AyCorp/AyBomVulnScan
+# project: AyFondation/AyBomVulnScan
 
 """Integration tests for GET /config — the read-only runtime config view the
 IHM renders. Local scanner versions are mocked (no real subprocess)."""

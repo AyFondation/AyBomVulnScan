@@ -1,6 +1,6 @@
 # version: 2
 # path: app/validator.py
-# project: AyCorp/AyBomVulnScan
+# project: AyFondation/AyBomVulnScan
 
 import json
 import xml.etree.ElementTree as ET

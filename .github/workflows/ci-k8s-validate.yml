@@ -1,0 +1,55 @@
+# version: 2
+# path: .github/workflows/ci-k8s-validate.yml
+# project: AyFondation/AyBomVulnScan
+#
+# CI — validate the Kubernetes manifests under k8s/. Static level only
+# (offline, fast): render the kustomization and schema-validate every
+# rendered object. AyBomVulnScan ships a single stateless Deployment, so
+# the heavier kind-cluster bring-up / live-smoke levels are out of scope.
+#
+# Tooling note: kubeval (instrumenta) is archived/unmaintained; this uses
+# kubeconform, its maintained drop-in successor.
+
+name: ci-k8s-validate
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "k8s/**"
+      - ".github/workflows/ci-k8s-validate.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "k8s/**"
+      - ".github/workflows/ci-k8s-validate.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  static-lint:
+    name: kustomize build + kubeconform
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install kustomize
+        run: |
+          set -e
+          curl -sSfL "https://raw.githubusercontent.com/kubernetes-sigs/kustomize/master/hack/install_kustomize.sh" | bash
+          sudo install -m 0755 kustomize /usr/local/bin/kustomize
+          kustomize version
+
+      - name: Install kubeconform
+        run: |
+          set -e
+          curl -sSfL "https://github.com/yannh/kubeconform/releases/latest/download/kubeconform-linux-amd64.tar.gz" | tar -xz kubeconform
+          sudo install -m 0755 kubeconform /usr/local/bin/kubeconform
+          kubeconform -v
+
+      - name: Render and validate manifests
+        run: |
+          kustomize build k8s/base \
+            | kubeconform -strict -summary -ignore-missing-schemas

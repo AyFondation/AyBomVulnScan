@@ -1,6 +1,6 @@
 # version: 1
 # path: tests/unit/test_scanner_warmup.py
-# project: AyCorp/AyBomVulnScan
+# project: AyFondation/AyBomVulnScan
 
 """Unit tests for the DB warm-up state machine (subprocess fully mocked)."""
 

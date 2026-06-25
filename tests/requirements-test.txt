@@ -1,6 +1,6 @@
 # version: 2
 # path: tests/requirements-test.txt
-# project: AyCorp/AyBomVulnScan
+# project: AyFondation/AyBomVulnScan
 
 pytest==8.3.4
 pytest-asyncio==0.24.0

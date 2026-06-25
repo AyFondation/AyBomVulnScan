@@ -1,13 +1,13 @@
 # version: 2
 # path: docker-compose.yml
-# project: AyCorp/AyBomVulnScan
+# project: AyFondation/AyBomVulnScan
 
 services:
   aybomvulnscan:
     build:
       context: .
       dockerfile: Dockerfile
-    image: aycorp/aybomvulnscan:latest
+    image: ayfondation/aybomvulnscan:latest
     container_name: aybomvulnscan
     ports:
       - "${PORT:-8000}:${PORT:-8000}"

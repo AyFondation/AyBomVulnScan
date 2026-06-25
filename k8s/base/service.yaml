@@ -1,6 +1,6 @@
 # version: 1
 # path: k8s/base/service.yaml
-# project: AyCorp/AyBomVulnScan
+# project: AyFondation/AyBomVulnScan
 ---
 apiVersion: v1
 kind: Service

@@ -2,7 +2,7 @@
 // VS Code Dev Container Configuration
 // version: 3
 // path: .devcontainer/devcontainer.json
-// project: AyCorp/AyBomVulnScan
+// project: AyFondation/AyBomVulnScan
 // Description: Dev container for AyBomVulnScan (Python 3.13 FastAPI + scanner
 //              binaries + Claude Code CLI).
 //              v2: re-enable HOST Docker/Kubernetes access so the stack can be

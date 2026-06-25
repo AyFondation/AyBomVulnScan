@@ -2,7 +2,7 @@
 File: capture-lesson.md
 version: 2
 path: .claude/commands/capture-lesson.md
-project: AyCorp/AyBomVulnScan
+project: AyFondation/AyBomVulnScan
 Description: Slash command for structured capture of a learned rule into
              .claude/learned/. Invoked via /capture-lesson.
 ============================================================================= -->

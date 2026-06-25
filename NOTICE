@@ -1,0 +1,18 @@
+AyBomVulnScan
+Copyright 2026 AyFondation
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+The runtime Docker image bundles the following third-party scanners, each
+distributed under its own license and invoked as a separate executable:
+
+  - Trivy (Aqua Security) — Apache License 2.0
+    https://github.com/aquasecurity/trivy
+  - Grype (Anchore) — Apache License 2.0
+    https://github.com/anchore/grype
+  - OSV-Scanner (Google) — Apache License 2.0
+    https://github.com/google/osv-scanner
+
+The respective licenses and notices of these tools apply to the bundled
+binaries. AyBomVulnScan does not link against them; it executes them as
+subprocesses.

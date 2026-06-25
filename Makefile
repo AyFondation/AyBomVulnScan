@@ -1,6 +1,6 @@
 # version: 3
 # path: Makefile
-# project: AyCorp/AyBomVulnScan
+# project: AyFondation/AyBomVulnScan
 
 PYTHON      := python3
 VENV        := .venv
@@ -97,7 +97,7 @@ serve:
 # ---------------------------------------------------------------------------
 .PHONY: build
 build:
-	docker build -t aycorp/aybomvulnscan:latest .
+	docker build -t ayfondation/aybomvulnscan:latest .
 
 .PHONY: up
 up:

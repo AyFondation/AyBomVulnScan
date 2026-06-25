@@ -1,6 +1,6 @@
 # version: 1
 # path: k8s/base/ingress.yaml
-# project: AyCorp/AyBomVulnScan
+# project: AyFondation/AyBomVulnScan
 #
 # ingress-nginx. SSE-critical annotations: response buffering MUST be off so
 # /scan/{id}/status events stream immediately, and read/send timeouts are long

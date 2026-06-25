@@ -1,6 +1,6 @@
 # version: 1
 # path: tests/unit/test_scanner_runners.py
-# project: AyCorp/AyBomVulnScan
+# project: AyFondation/AyBomVulnScan
 
 """Unit tests for the low-level subprocess runners and the run_scan_job
 orchestrator error/branch paths (subprocess + GitHub fully mocked)."""

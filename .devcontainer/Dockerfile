@@ -2,7 +2,7 @@
 # Dockerfile for AyBomVulnScan Dev Environment
 # version: 4
 # path: .devcontainer/Dockerfile
-# project: AyCorp/AyBomVulnScan
+# project: AyFondation/AyBomVulnScan
 # Description: Development container — Python 3.13 (deadsnakes), ruff + pytest,
 #              Claude Code CLI, and the three scanner binaries (Trivy, Grype,
 #              OSV-Scanner) so real scans run in-dev. Reset from the ay_monorepo

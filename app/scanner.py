@@ -1,8 +1,9 @@
-# version: 9
+# version: 11
 # path: app/scanner.py
-# project: AyCorp/AyBomVulnScan
+# project: AyFondation/AyBomVulnScan
 
 import asyncio
+import hashlib
 import json
 import logging
 import os
@@ -147,11 +148,122 @@ async def _get_local_version(binary: str, scanner_name: str) -> str | None:
         return None
 
 
+# ---------------------------------------------------------------------------
+# Supply-chain verification of a downloaded scanner asset (mirrors the
+# build-time checks in the Dockerfile): SHA-256 against the release checksums
+# (L1) + signature/provenance authenticity (L2). cosign / slsa-verifier are
+# baked into the runtime image.
+# ---------------------------------------------------------------------------
+
+_OIDC_ISSUER = "https://token.actions.githubusercontent.com"
+_COSIGN_IDENTITY = {
+    "trivy": "^https://github.com/aquasecurity/trivy/.+",
+    "grype": "^https://github.com/anchore/grype/.+",
+}
+
+
+def _asset_url(assets: list, suffix: str) -> str | None:
+    return next((a["browser_download_url"] for a in assets
+                 if a["name"].endswith(suffix)), None)
+
+
+def _sha256_matches(asset_path: Path, checksums_path: Path, asset_name: str) -> bool:
+    h = hashlib.sha256()
+    with open(asset_path, "rb") as f:
+        for chunk in iter(lambda: f.read(8192), b""):
+            h.update(chunk)
+    digest = h.hexdigest()
+    with open(checksums_path, encoding="utf-8", errors="replace") as f:
+        for line in f:
+            parts = line.split()
+            if len(parts) == 2 and parts[1] == asset_name:
+                return parts[0].lower() == digest
+    return False
+
+
+async def _run_verify(cmd: list, cwd: str) -> tuple[int, str]:
+    proc = await asyncio.create_subprocess_exec(
+        *cmd, cwd=cwd,
+        stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT)
+    out, _ = await proc.communicate()
+    return proc.returncode, out.decode("utf-8", "replace")
+
+
+async def _verify_downloaded_asset(scanner_name, version, asset_name, assets,
+                                   client, tmpdir) -> bool:
+    """True only if the asset passes SHA-256 (L1) and signature/SLSA (L2)."""
+    async def _fetch(url: str, name: str) -> None:
+        async with client.stream("GET", url, follow_redirects=True) as r:
+            r.raise_for_status()
+            with open(Path(tmpdir) / name, "wb") as fh:
+                async for chunk in r.aiter_bytes(8192):
+                    fh.write(chunk)
+
+    try:
+        if scanner_name in ("trivy", "grype"):
+            ck = _asset_url(assets, "_checksums.txt")
+            if not ck:
+                return False
+            await _fetch(ck, "checksums.txt")
+            if scanner_name == "trivy":
+                bundle = _asset_url(assets, "_checksums.txt.sigstore.json")
+                if not bundle:
+                    return False
+                await _fetch(bundle, "checksums.sigstore.json")
+                cmd = ["cosign", "verify-blob", "--new-bundle-format",
+                       "--bundle", "checksums.sigstore.json",
+                       "--certificate-identity-regexp", _COSIGN_IDENTITY["trivy"],
+                       "--certificate-oidc-issuer", _OIDC_ISSUER, "checksums.txt"]
+            else:
+                sig = _asset_url(assets, "_checksums.txt.sig")
+                pem = _asset_url(assets, "_checksums.txt.pem")
+                if not (sig and pem):
+                    return False
+                await _fetch(sig, "checksums.sig")
+                await _fetch(pem, "checksums.pem")
+                cmd = ["cosign", "verify-blob",
+                       "--certificate", "checksums.pem", "--signature", "checksums.sig",
+                       "--certificate-identity-regexp", _COSIGN_IDENTITY["grype"],
+                       "--certificate-oidc-issuer", _OIDC_ISSUER, "checksums.txt"]
+            rc, out = await _run_verify(cmd, tmpdir)
+            if rc != 0:
+                logger.warning(f"cosign verify failed for {scanner_name}: {out[:200]}")
+                return False
+            return _sha256_matches(Path(tmpdir) / asset_name,
+                                   Path(tmpdir) / "checksums.txt", asset_name)
+
+        if scanner_name == "osv_scanner":
+            sums = _asset_url(assets, "SHA256SUMS")
+            prov = _asset_url(assets, "intoto.jsonl")
+            if not (sums and prov):
+                return False
+            await _fetch(sums, "SHA256SUMS")
+            await _fetch(prov, "provenance.intoto.jsonl")
+            if not _sha256_matches(Path(tmpdir) / asset_name,
+                                   Path(tmpdir) / "SHA256SUMS", asset_name):
+                return False
+            cmd = ["slsa-verifier", "verify-artifact", asset_name,
+                   "--provenance-path", "provenance.intoto.jsonl",
+                   "--source-uri", "github.com/google/osv-scanner",
+                   "--source-tag", f"v{version}"]
+            rc, out = await _run_verify(cmd, tmpdir)
+            if rc != 0:
+                logger.warning(f"slsa-verifier failed for osv_scanner: {out[:200]}")
+                return False
+            return True
+    except Exception as e:  # noqa: BLE001 — verification must fail closed
+        logger.warning(f"Verification error for {scanner_name}: {e}")
+        return False
+
+    return False  # unknown scanner — fail closed
+
+
 async def _download_and_install_binary(
     scanner_name: str,
     cfg: dict,
     version: str,
     emit: Callable[[ScannerEvent], None],
+    verify: bool = True,
 ) -> bool:
     """Download latest binary from GitHub and replace local binary."""
     pattern: str = cfg.get("release_asset_pattern", "")
@@ -190,6 +302,18 @@ async def _download_and_install_binary(
                         async for chunk in resp.aiter_bytes(8192):
                             f.write(chunk)
 
+                # Supply-chain verification (SHA-256 + signature/SLSA) before
+                # installing — mirrors the build-time checks. Fails closed.
+                if verify:
+                    emit(ScannerEvent(scanner_name, ScanStatus.UPDATING,
+                                      "Verifying binary integrity + signature..."))
+                    verified = await _verify_downloaded_asset(
+                        scanner_name, version, asset_name, assets, client, tmpdir)
+                    if not verified:
+                        emit(ScannerEvent(scanner_name, ScanStatus.UPDATING,
+                                          "Integrity/signature verification FAILED — keeping local version"))
+                        return False
+
                 # Extract if tarball, else treat as raw binary
                 final_bin: Path | None = None
                 if asset_name.endswith(".tar.gz"):
@@ -224,6 +348,7 @@ async def check_and_update_binary(
     scanner_name: str,
     cfg: dict,
     emit: Callable[[ScannerEvent], None],
+    verify: bool = True,
 ) -> None:
     if not cfg.get("update_check", True):
         return
@@ -245,7 +370,7 @@ async def check_and_update_binary(
 
     emit(ScannerEvent(scanner_name, ScanStatus.UPDATING,
                       f"Update available: v{local} → v{latest}"))
-    await _download_and_install_binary(scanner_name, cfg, latest, emit)
+    await _download_and_install_binary(scanner_name, cfg, latest, emit, verify)
 
 
 # ---------------------------------------------------------------------------
@@ -544,8 +669,9 @@ async def run_scan_job(
     # (sequential to avoid GitHub rate limit). Binary check honours BIZ-24;
     # the DB update guarantees the scan runs against the latest CVE data.
     update_db = config.get("scan", {}).get("update_db_before_scan", True)
+    verify = config.get("scan", {}).get("verify_binaries", True)
     for name, cfg in enabled.items():
-        await check_and_update_binary(name, cfg, event_callback)
+        await check_and_update_binary(name, cfg, event_callback, verify)
         if update_db:
             await _update_db(name, cfg, event_callback)
 

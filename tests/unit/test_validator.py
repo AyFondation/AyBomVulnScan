@@ -1,6 +1,6 @@
 # version: 3
 # path: tests/unit/test_validator.py
-# project: AyCorp/AyBomVulnScan
+# project: AyFondation/AyBomVulnScan
 
 import json
 

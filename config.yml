@@ -1,6 +1,6 @@
-# version: 3
+# version: 4
 # path: config.yml
-# project: AyCorp/AyBomVulnScan
+# project: AyFondation/AyBomVulnScan
 
 server:
   port: 8000
@@ -49,6 +49,10 @@ scan:
   update_db_before_scan: true
   # Capture scanner binary + DB versions at scan time (surfaced in exports).
   capture_versions: true
+  # Verify integrity (SHA-256) + authenticity (cosign / SLSA) of a scanner
+  # binary before installing it during a runtime auto-update. Fails closed
+  # (keeps the local version). Disabling is NOT recommended.
+  verify_binaries: true
 
 github:
   api_base: "https://api.github.com"

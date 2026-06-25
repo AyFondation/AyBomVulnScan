@@ -1,0 +1,97 @@
+# version: 3
+# path: .github/workflows/ci-build-images.yml
+# project: AyFondation/AyBomVulnScan
+#
+# CI — build the runtime image and push it to GHCR. Single image
+# (root Dockerfile: debian:slim + Trivy/Grype/OSV-Scanner binaries).
+#
+# Triggers:
+#   1) workflow_run — after ci-tests succeeds on main (per-commit publish);
+#      never publishes :latest from a broken commit. PRs do not build.
+#   2) schedule — weekly rebuild to pick up base-image (debian:12-slim)
+#      security patches and the latest scanner releases without a commit.
+#      `pull: true` forces buildx to re-pull the base layer.
+#   3) workflow_dispatch — manual / forced rebuild (Actions UI or
+#      `gh workflow run ci-build-images.yml`).
+#
+# For event-driven rebuilds on base-image digest changes, pin the FROM by
+# digest and add a Dependabot 'docker' config (see README).
+
+name: ci-build-images
+
+on:
+  workflow_run:
+    workflows: [ci-tests]
+    types: [completed]
+    branches: [main]
+  schedule:
+    - cron: "0 6 * * 1"   # Mondays 06:00 UTC
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: ci-build-images-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: build & push image (GHCR)
+    runs-on: ubuntu-latest
+    # workflow_run: only on success. schedule / workflow_dispatch: always.
+    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          # workflow_run rebuilds the exact tested sha; schedule/dispatch use
+          # the branch tip the workflow runs on (main).
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.ref }}
+
+      - name: Lowercase repository owner
+        # GHCR namespaces are case-sensitive and must be lowercase.
+        run: echo "OWNER_LC=${OWNER,,}" >> "$GITHUB_ENV"
+        env:
+          OWNER: ${{ github.repository_owner }}
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Compute image metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ env.OWNER_LC }}/aybomvulnscan
+          tags: |
+            type=raw,value=latest
+            type=raw,value=main
+            type=sha,format=short,prefix=sha-
+          labels: |
+            org.opencontainers.image.title=AyBomVulnScan
+            org.opencontainers.image.description=Multi-scanner SBOM vulnerability service orchestrating Trivy, Grype and OSV-Scanner behind a FastAPI backend + static UI, with a REST API for CI/CD. Consolidated, deduplicated, scanner-tagged results; exports in CycloneDX VDR / SARIF / JSON.
+            org.opencontainers.image.vendor=AyFondation
+            org.opencontainers.image.licenses=Apache-2.0
+            org.opencontainers.image.documentation=https://github.com/${{ github.repository }}/blob/main/docs/REQUIREMENTS.md
+
+      - name: Build and push image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile
+          push: true
+          pull: true   # always re-pull debian:12-slim so weekly rebuilds get base patches
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          provenance: false

@@ -1,6 +1,6 @@
 # version: 1
 # path: tests/conftest.py
-# project: AyCorp/AyBomVulnScan
+# project: AyFondation/AyBomVulnScan
 
 import json
 import os

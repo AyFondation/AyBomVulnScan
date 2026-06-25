@@ -1,6 +1,6 @@
 # version: 1
 # path: k8s/base/hpa.yaml
-# project: AyCorp/AyBomVulnScan
+# project: AyFondation/AyBomVulnScan
 #
 # CPU-based autoscaling for the stateless API tier. Scans are CPU-bound, so CPU
 # utilisation is the right signal. Requires metrics-server in the cluster.

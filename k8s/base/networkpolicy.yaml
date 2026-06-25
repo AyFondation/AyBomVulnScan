@@ -1,6 +1,6 @@
 # version: 1
 # path: k8s/base/networkpolicy.yaml
-# project: AyCorp/AyBomVulnScan
+# project: AyFondation/AyBomVulnScan
 #
 # Default-deny ingress/egress for the app pods, with explicit allows:
 #   ingress  ← ingress-nginx controller, on :8000 only

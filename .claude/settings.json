@@ -1,5 +1,5 @@
 {
-  "_comment_header": "File: .claude/settings.json | version: 1 | path: .claude/settings.json | project: AyCorp/AyBomVulnScan | Claude Code permissions for AyBomVulnScan (FastAPI + Trivy/Grype/OSV). Reset from the ay_monorepo allowlist (v20): dropped every ay_platform_core/ay_platform_ui/scripts, npm/npx, kubectl-write, playwright/jest/cypress/vitest entry. Evaluation order: deny > ask > allow. Keep commands bare (no &&, pipes, redirects) so the matcher resolves them.",
+  "_comment_header": "File: .claude/settings.json | version: 1 | path: .claude/settings.json | project: AyFondation/AyBomVulnScan | Claude Code permissions for AyBomVulnScan (FastAPI + Trivy/Grype/OSV). Reset from the ay_monorepo allowlist (v20): dropped every ay_platform_core/ay_platform_ui/scripts, npm/npx, kubectl-write, playwright/jest/cypress/vitest entry. Evaluation order: deny > ask > allow. Keep commands bare (no &&, pipes, redirects) so the matcher resolves them.",
 
   "model": "opus",
 

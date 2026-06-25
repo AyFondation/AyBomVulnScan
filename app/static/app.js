@@ -1,6 +1,6 @@
 // version: 7
 // path: app/static/app.js
-// project: AyCorp/AyBomVulnScan
+// project: AyFondation/AyBomVulnScan
 
 'use strict';
 

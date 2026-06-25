@@ -1,0 +1,26 @@
+# version: 1
+# path: .github/dependabot.yml
+# project: AyFondation/AyBomVulnScan
+#
+# Dependabot keeps the supply chain current:
+#   - docker          : the Dockerfile `FROM` digest (base-image security
+#                       patches) — opens a PR when debian:12-slim changes.
+#   - github-actions  : pinned action versions in .github/workflows/.
+# cosign / slsa-verifier are pinned via ARG in the Dockerfile and bumped
+# manually (no package ecosystem tracks raw release-binary downloads).
+
+version: 2
+updates:
+  - package-ecosystem: docker
+    directory: "/"
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "build(docker)"
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "ci(actions)"

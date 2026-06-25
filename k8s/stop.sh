@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # version: 1
 # path: k8s/stop.sh
-# project: AyCorp/AyBomVulnScan
+# project: AyFondation/AyBomVulnScan
 #
 # Tear down AyBomVulnScan from the active kubectl context. Wrapper around the
 # denied `kubectl delete` (per .claude/settings.json). The service is stateless

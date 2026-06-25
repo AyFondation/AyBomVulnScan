@@ -1,6 +1,6 @@
 # version: 1
 # path: tests/unit/test_scanner_dbversions.py
-# project: AyCorp/AyBomVulnScan
+# project: AyFondation/AyBomVulnScan
 
 """Unit tests for DB version reporting and the pre-scan DB update (subprocess
 fully mocked)."""

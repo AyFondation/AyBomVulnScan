@@ -1,10 +1,10 @@
-<!-- version: 3 -->
+<!-- version: 4 -->
 <!-- path: docs/REQUIREMENTS.md -->
-<!-- project: AyCorp/AyBomVulnScan -->
+<!-- project: AyFondation/AyBomVulnScan -->
 
 # AyBomVulnScan — Specification
 
-**Organization:** AyCorp  
+**Organization:** AyFondation  
 **Project:** AyBomVulnScan  
 **Document version:** 3  
 **Status:** Aligned with the current implementation  
@@ -147,6 +147,7 @@ Existing CI/CD pipelines (Azure DevOps) already cover Docker image scanning via 
 | TECH-23 | A binary update failure must not block the scan (fallback to the local version) |
 | TECH-24 | The vulnerability-database update (Trivy, Grype) must be triggered before the scan; failure must not block the scan (fallback to the local database). OSV-Scanner queries the OSV.dev API online (no local database) |
 | TECH-25 | Vulnerability databases must persist across container restarts (volume mounted on the scanner cache) |
+| TECH-26 | Scanner binaries must be integrity- and authenticity-verified before installation — both at image build and at runtime auto-update: SHA-256 against the release checksums (L1) plus signature/provenance (L2: cosign for Trivy/Grype, SLSA via slsa-verifier for OSV-Scanner). Verification fails closed (the build aborts; the runtime keeps the local version) |
 
 ### 3.4 REST API
 
@@ -218,4 +219,4 @@ Existing CI/CD pipelines (Azure DevOps) already cover Docker image scanning via 
 
 ---
 
-*Document produced as part of the AyCorp/AyBomVulnScan project.*
+*Document produced as part of the AyFondation/AyBomVulnScan project.*
