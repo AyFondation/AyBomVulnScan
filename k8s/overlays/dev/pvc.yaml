@@ -1,0 +1,23 @@
+# version: 2
+# path: k8s/overlays/dev/pvc.yaml
+# project: AyFondation/AyBomVulnScan
+#
+# Persistent cache for the scanner vulnerability DBs (grype ~1.7GB + trivy),
+# so they survive pod restarts instead of being re-downloaded. On AKS the disk
+# is provisioned dynamically by the Azure Disk CSI driver (managed-csi); the
+# resulting ext4 volume honours the pod fsGroup, so no static PV or chown is
+# needed (contrast with the local overlay's hostPath).
+
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: aybomvulnscan-cache
+  namespace: aybomvulnscan
+  labels:
+    app.kubernetes.io/name: aybomvulnscan
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: managed-csi   # AKS Azure Disk CSI (dynamic provisioning)
+  resources:
+    requests:
+      storage: 3Gi

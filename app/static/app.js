@@ -1,4 +1,4 @@
-// version: 7
+// version: 8
 // path: app/static/app.js
 // project: AyFondation/AyBomVulnScan
 
@@ -20,6 +20,7 @@ const state = {
   tableRows:   {},          // { tabKey: filtered findings currently rendered }
   tabFindings: {},          // { tabKey: full findings of the tab }
   meta:        null,        // scan metadata (versions, timestamp) for exports
+  es:          null,        // active SSE EventSource (closed on a new upload)
 };
 
 const SEVERITIES = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'UNKNOWN'];
@@ -95,7 +96,28 @@ fileInput.addEventListener('change', () => {
 // ---------------------------------------------------------------------------
 // Client-side BOM pre-validation
 // ---------------------------------------------------------------------------
+// Discard any previous scan (results, progress, in-flight SSE) so a new upload
+// starts from a clean slate instead of showing stale findings.
+function clearPreviousScan() {
+  if (state.es) { state.es.close(); state.es = null; }
+  state.jobId = null;
+  state.results = {};
+  state.synthesis = [];
+  state.meta = null;
+  state.activeTab = null;
+  state.activeComp = {};
+  state.sevFilters = {};
+  state.compFilter = {};
+  state.tableRows = {};
+  state.tabFindings = {};
+  tabBar.innerHTML = '';
+  tabPanels.innerHTML = '';
+  resultsSec.style.display = 'none';
+  progressSec.style.display = 'none';
+}
+
 async function handleFile(file) {
+  clearPreviousScan();
   state.file = file;
   valBox.style.display = 'block';
   valBox.className = '';
@@ -242,7 +264,9 @@ function resetProgress() {
 }
 
 function listenSSE(jobId) {
+  if (state.es) state.es.close();
   const es = new EventSource(`/scan/${jobId}/status`);
+  state.es = es;
 
   es.addEventListener('scanner_event', e => {
     const ev = JSON.parse(e.data);
@@ -251,11 +275,13 @@ function listenSSE(jobId) {
 
   es.addEventListener('done', () => {
     es.close();
+    if (state.es === es) state.es = null;
     fetchResults(jobId);
   });
 
   es.onerror = () => {
     es.close();
+    if (state.es === es) state.es = null;
     fetchResults(jobId);
   };
 }

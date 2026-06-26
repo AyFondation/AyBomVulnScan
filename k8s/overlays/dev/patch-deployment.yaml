@@ -1,0 +1,44 @@
+# version: 3
+# path: k8s/overlays/dev/patch-deployment.yaml
+# project: AyFondation/AyBomVulnScan
+#
+# The base Deployment runs as UID 1000 with a read-only root filesystem, so the
+# default /root/.cache is not writable. Mount the PVC at /cache and redirect the
+# scanner caches there (HOME / XDG_CACHE_HOME for grype, TRIVY_CACHE_DIR for
+# trivy). replicas: 1 because the PVC is ReadWriteOnce (single writer).
+#
+# Unlike the local overlay (hostPath, which ignores fsGroup and thus needs a
+# root chown initContainer), the AKS managed-csi volume honours the base pod
+# fsGroup (1000), so the cache is group-writable for the app user with no
+# privileged init step — the workload stays within the restricted Pod Security
+# profile. fsGroupChangePolicy: OnRootMismatch skips the recursive ownership
+# walk when the volume root is already correct (the grype DB is ~1.7GB).
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: aybomvulnscan
+  namespace: aybomvulnscan
+spec:
+  replicas: 1
+  template:
+    spec:
+      securityContext:
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+      containers:
+        - name: aybomvulnscan
+          env:
+            - name: HOME
+              value: /cache
+            - name: XDG_CACHE_HOME
+              value: /cache
+            - name: TRIVY_CACHE_DIR
+              value: /cache/trivy
+          volumeMounts:
+            - name: db-cache
+              mountPath: /cache
+      volumes:
+        - name: db-cache
+          persistentVolumeClaim:
+            claimName: aybomvulnscan-cache

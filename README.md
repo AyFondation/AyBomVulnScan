@@ -1,4 +1,4 @@
-<!-- version: 8 -->
+<!-- version: 9 -->
 <!-- path: README.md -->
 <!-- project: AyFondation/AyBomVulnScan -->
 
@@ -161,6 +161,75 @@ curl -s http://localhost:8000/scan/$JOB/results
 curl -s http://localhost:8000/scan/$JOB/meta
 curl -O http://localhost:8000/scan/$JOB/download
 ```
+
+---
+
+## Local Kubernetes deployment
+
+Two self-contained kustomize overlays target a local cluster (Docker Desktop or
+kind). Both back the scanner DB cache with a static `hostPath` PV + PVC and run a
+single replica (`Recreate` strategy, RWO volume).
+
+| Overlay | Exposure | Make target |
+|---------|----------|-------------|
+| `local` | HTTP ingress on `app.kube.local` | `make k8s-up` |
+| `dev` | HTTPS ingress on `aybomvulnscan.local` (self-signed TLS secret) | `make k8s-dev` |
+
+### 1. Install the ingress-nginx controller (one-time)
+
+Both overlays expose the app through an Ingress, so the cluster needs an
+ingress-nginx controller. Install it (pinned version) with:
+
+```bash
+make k8s-ingress-nginx
+```
+
+This applies the upstream `cloud` manifest and waits for the controller rollout.
+On Docker Desktop the controller `Service` is of type `LoadBalancer` and its
+`EXTERNAL-IP` resolves to `localhost`, so the ingress is reachable directly on
+host ports 80/443. Verify with:
+
+```bash
+kubectl -n ingress-nginx get svc ingress-nginx-controller   # EXTERNAL-IP -> localhost
+```
+
+> If `EXTERNAL-IP` stays `<pending>`, the Docker Desktop LoadBalancer integration
+> is degraded — restart Kubernetes (Docker Desktop → Settings → Kubernetes), or
+> fall back to a port-forward: `make k8s-ingress-pf` → `http://app.kube.local:8080`.
+
+### 2. Map the hostname
+
+```bash
+# /etc/hosts
+127.0.0.1 app.kube.local          # local overlay
+127.0.0.1 aybomvulnscan.local     # dev overlay
+```
+
+### 3. Deploy
+
+```bash
+make k8s-up      # build image + apply 'local' overlay  -> http://app.kube.local
+# or
+make k8s-dev     # build image + apply 'dev' overlay + TLS secret -> https://aybomvulnscan.local
+```
+
+### Kubernetes Make targets
+
+| Command | Effect |
+|---------|--------|
+| `make k8s-ingress-nginx` | Install the ingress-nginx controller |
+| `make k8s-up` | Build + deploy the `local` overlay (HTTP ingress + PVC cache) |
+| `make k8s-dev` | Build + deploy the `dev` overlay (HTTPS ingress + TLS secret) |
+| `make k8s-tls` | (Re)create the self-signed TLS secret for `dev` |
+| `make k8s-ingress-pf` | Port-forward the ingress controller to `:8080` |
+| `make k8s-pf` | Port-forward the Service to `localhost:8000` (no ingress) |
+| `make k8s-status` | Show pods / svc / deploy / pvc / ingress |
+| `make k8s-logs` | Follow app logs |
+| `make k8s-down` | Delete the deployment (namespace + PV) |
+
+> The image is built locally and consumed with `imagePullPolicy: IfNotPresent`
+> (no registry needed). Without an ingress controller, skip step 1 and reach the
+> app via `make k8s-pf` → `http://localhost:8000`.
 
 ---
 

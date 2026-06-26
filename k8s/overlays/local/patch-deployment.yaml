@@ -1,0 +1,57 @@
+# version: 2
+# path: k8s/overlays/local/patch-deployment.yaml
+# project: AyFondation/AyBomVulnScan
+#
+# The base Deployment runs as UID 1000 with a read-only root filesystem, so the
+# default /root/.cache is not writable. Mount the PVC at /cache and redirect the
+# scanner caches there (HOME / XDG_CACHE_HOME for grype, TRIVY_CACHE_DIR for
+# trivy). replicas: 1 because the PVC is ReadWriteOnce (single writer).
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: aybomvulnscan
+  namespace: aybomvulnscan
+spec:
+  replicas: 1
+  template:
+    spec:
+      # hostPath volumes do not honour fsGroup, so chown the cache to UID 1000
+      # (the app user) before the main container starts. On a restart the cache
+      # is already populated and owned by 1000 with 0700 dirs (e.g. the grype
+      # DB), so root also needs DAC_OVERRIDE to traverse/read them for the
+      # recursive chown (CHOWN alone only authorises the ownership change).
+      # DAC_OVERRIDE is in the default capability set, so it stays within the
+      # baseline Pod Security profile (DAC_READ_SEARCH would be rejected).
+      initContainers:
+        - name: cache-perms
+          image: ayfondation/aybomvulnscan:latest
+          imagePullPolicy: IfNotPresent
+          command: ["sh", "-c", "chown -R 1000:1000 /cache"]
+          securityContext:
+            runAsUser: 0
+            runAsNonRoot: false
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+              add: ["CHOWN", "DAC_OVERRIDE"]
+          volumeMounts:
+            - name: db-cache
+              mountPath: /cache
+      containers:
+        - name: aybomvulnscan
+          env:
+            - name: HOME
+              value: /cache
+            - name: XDG_CACHE_HOME
+              value: /cache
+            - name: TRIVY_CACHE_DIR
+              value: /cache/trivy
+          volumeMounts:
+            - name: db-cache
+              mountPath: /cache
+      volumes:
+        - name: db-cache
+          persistentVolumeClaim:
+            claimName: aybomvulnscan-cache

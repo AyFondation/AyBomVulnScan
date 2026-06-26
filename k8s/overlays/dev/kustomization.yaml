@@ -1,0 +1,65 @@
+# version: 3
+# path: k8s/overlays/dev/kustomization.yaml
+# project: AyFondation/AyBomVulnScan
+#
+# Dev on AKS via ingress-nginx with HTTPS. Fully self-contained (no shared
+# component): the DB cache is a dynamically-provisioned Azure Disk (managed-csi)
+# PVC whose ext4 volume honours the base pod fsGroup (1000) — no static PV, no
+# chown initContainer, and the namespace keeps the restricted Pod Security
+# profile from the base. nginx Ingress on https://aybomvulnscan.local backed by
+# a TLS Secret; HPA / NetworkPolicy dropped. Requires an ingress-nginx controller.
+#   make k8s-dev          # build + apply + create the TLS secret
+#   # map in /etc/hosts:  <ingress-ip> aybomvulnscan.local
+
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../../base
+  - pvc.yaml
+
+patches:
+  - path: patch-deployment.yaml
+
+  # RWO PVC + single replica: Recreate avoids the Multi-Attach conflict a
+  # RollingUpdate (maxSurge) would hit by briefly running two pods on the same
+  # ReadWriteOnce Azure Disk.
+  - target:
+      kind: Deployment
+      name: aybomvulnscan
+    patch: |-
+      - op: replace
+        path: /spec/strategy
+        value:
+          type: Recreate
+
+  # HTTPS ingress on a local hostname, TLS served from the 'aybomvulnscan-tls'
+  # secret (created by `make k8s-tls`). Map in /etc/hosts: <ingress-ip> aybomvulnscan.local
+  - target:
+      kind: Ingress
+      name: aybomvulnscan
+    patch: |-
+      - op: replace
+        path: /spec/rules/0/host
+        value: aybomvulnscan.local
+      - op: add
+        path: /spec/tls
+        value:
+          - hosts: [aybomvulnscan.local]
+            secretName: aybomvulnscan-tls
+
+  - patch: |-
+      $patch: delete
+      apiVersion: autoscaling/v2
+      kind: HorizontalPodAutoscaler
+      metadata:
+        name: aybomvulnscan
+        namespace: aybomvulnscan
+
+  - patch: |-
+      $patch: delete
+      apiVersion: networking.k8s.io/v1
+      kind: NetworkPolicy
+      metadata:
+        name: aybomvulnscan
+        namespace: aybomvulnscan

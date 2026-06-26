@@ -1,0 +1,23 @@
+# version: 2
+# path: k8s/overlays/local/pvc.yaml
+# project: AyFondation/AyBomVulnScan
+#
+# Persistent cache for the scanner vulnerability DBs (grype ~1.7GB + trivy),
+# so they survive pod restarts instead of being re-downloaded. Local cluster:
+# bound to a static hostPath PV (pv.yaml). A hostPath volume ignores the pod
+# fsGroup, hence the root chown initContainer in patch-deployment.yaml (the dev
+# overlay uses managed-csi instead, which honours fsGroup and needs no chown).
+
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: aybomvulnscan-cache
+  namespace: aybomvulnscan
+  labels:
+    app.kubernetes.io/name: aybomvulnscan
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: manual        # bind to the static hostPath PV (pv.yaml)
+  resources:
+    requests:
+      storage: 3Gi

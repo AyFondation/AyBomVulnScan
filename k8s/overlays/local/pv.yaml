@@ -1,0 +1,24 @@
+# version: 1
+# path: k8s/overlays/local/pv.yaml
+# project: AyFondation/AyBomVulnScan
+#
+# Static hostPath PersistentVolume for the local test, so the PVC binds WITHOUT
+# a dynamic provisioner (Docker Desktop's hostpath provisioner is sometimes
+# broken). Single-node clusters only (Docker Desktop / kind). The matching PVC
+# uses storageClassName: manual to bind here instead of the default class.
+
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: aybomvulnscan-cache
+  labels:
+    app.kubernetes.io/name: aybomvulnscan
+spec:
+  capacity:
+    storage: 3Gi
+  accessModes: [ReadWriteOnce]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: manual
+  hostPath:
+    path: /var/lib/aybomvulnscan-cache
+    type: DirectoryOrCreate

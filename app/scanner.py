@@ -1,4 +1,4 @@
-# version: 11
+# version: 12
 # path: app/scanner.py
 # project: AyFondation/AyBomVulnScan
 
@@ -13,6 +13,7 @@ import stat
 import tarfile
 import tempfile
 import uuid
+import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import Enum
@@ -21,6 +22,8 @@ from typing import Callable
 
 import httpx
 import yaml
+
+from validator import BomFormat
 
 logger = logging.getLogger(__name__)
 
@@ -489,6 +492,73 @@ async def get_db_versions(config: dict) -> dict[str, str]:
 # Scanner runners
 # ---------------------------------------------------------------------------
 
+# CycloneDX XML namespaces (spec 1.2 -> 1.6), newest first.
+_CDX_XML_NAMESPACES = [
+    "http://cyclonedx.org/schema/bom/1.6",
+    "http://cyclonedx.org/schema/bom/1.5",
+    "http://cyclonedx.org/schema/bom/1.4",
+    "http://cyclonedx.org/schema/bom/1.3",
+    "http://cyclonedx.org/schema/bom/1.2",
+]
+
+
+def _cyclonedx_xml_to_json(xml_path: str) -> str:
+    """Transcode a CycloneDX XML BOM to a temporary CycloneDX JSON file.
+
+    Trivy cannot scan cyclonedx-xml (JSON only) whereas Grype/OSV handle XML
+    natively; transcoding lets every enabled scanner run on a CycloneDX XML BOM
+    (BIZ-02 + BIZ-20). Only the fields scanners match on are carried
+    (purl/cpe/name/version/group/type). The caller owns cleanup of the returned
+    path.
+    """
+    root = ET.parse(xml_path).getroot()
+
+    ns = next((c for c in _CDX_XML_NAMESPACES if c in root.tag), None)
+    prefix = f"{{{ns}}}" if ns else ""
+    spec_version = ns.rsplit("/", 1)[-1] if ns else "1.6"
+
+    def _text(el: ET.Element, tag: str) -> str | None:
+        child = el.find(f"{prefix}{tag}")
+        return child.text if child is not None and child.text else None
+
+    components: list[dict] = []
+    container = root.find(f"{prefix}components")
+    comps = container.findall(f"{prefix}component") if container is not None else []
+    for comp in comps:
+        entry: dict = {"type": comp.get("type") or "library"}
+        ref = comp.get("bom-ref")
+        if ref:
+            entry["bom-ref"] = ref
+        for tag in ("group", "name", "version", "purl"):
+            val = _text(comp, tag)
+            if val:
+                entry[tag] = val
+        cpe = _text(comp, "cpe")
+        if cpe:
+            entry["cpe"] = cpe
+        components.append(entry)
+
+    try:
+        bom_version = int(root.get("version") or 1)
+    except ValueError:
+        bom_version = 1
+
+    doc: dict = {
+        "bomFormat": "CycloneDX",
+        "specVersion": spec_version,
+        "version": bom_version,
+        "components": components,
+    }
+    serial = root.get("serialNumber")
+    if serial:
+        doc["serialNumber"] = serial
+
+    fd, json_path = tempfile.mkstemp(suffix=".cdx.json", prefix="trivy-")
+    with os.fdopen(fd, "w") as f:
+        json.dump(doc, f)
+    return json_path
+
+
 async def _run_trivy(bom_path: str, binary: str, timeout: int) -> tuple[int, bytes, bytes]:
     proc = await asyncio.create_subprocess_exec(
         binary, "sbom",
@@ -688,8 +758,15 @@ async def run_scan_job(
         runner, parser = _RUNNERS[name]
         binary = cfg["binary"]
         event_callback(ScannerEvent(name, ScanStatus.RUNNING, "Scanning..."))
+        scan_path = job.bom_path
+        converted: str | None = None
         try:
-            returncode, stdout, stderr = await runner(job.bom_path, binary, timeout)
+            # Trivy cannot scan cyclonedx-xml — feed it a transcoded JSON instead
+            # (Grype/OSV keep the original XML).
+            if name == "trivy" and job.bom_format == BomFormat.CYCLONEDX_XML:
+                converted = _cyclonedx_xml_to_json(job.bom_path)
+                scan_path = converted
+            returncode, stdout, stderr = await runner(scan_path, binary, timeout)
             if not stdout.strip():
                 raise ValueError(f"Empty output (rc={returncode}) — {stderr.decode()[:200]}")
             raw = json.loads(stdout)
@@ -708,6 +785,12 @@ async def run_scan_job(
             event_callback(ScannerEvent(name, ScanStatus.ERROR, msg))
             return ScannerResult(scanner=name, status=ScanStatus.ERROR,
                                  findings=[], raw={}, error=msg)
+        finally:
+            if converted:
+                try:
+                    os.unlink(converted)
+                except OSError:
+                    pass
 
     tasks = [_scan_one(name, cfg) for name, cfg in enabled.items()]
     results = await asyncio.gather(*tasks)
