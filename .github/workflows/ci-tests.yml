@@ -117,7 +117,7 @@ jobs:
           github.ref == 'refs/heads/main' &&
           steps.coverage.outputs.line_rate != 'unknown'
         continue-on-error: true
-        uses: schneegans/dynamic-badges-action@v1.7.0
+        uses: schneegans/dynamic-badges-action@v1.9.0
         with:
           auth: ${{ secrets.GIST_SECRET }}
           gistID: ${{ vars.COVERAGE_GIST_ID }}
